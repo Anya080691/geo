@@ -1,0 +1,98 @@
+<!doctype html><html lang="uk"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Сніговий спринт</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#14715c,#032f30);color:white;font: bold 16px system-ui;display:grid;place-items:center;min-height:100svh}main{width:min(96vw,1060px,170svh)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 4px}h1{font-size:clamp(17px,3vw,32px);margin:0}button{border:0;border-radius:22px;background:#c3ff89;color:#073e31;font:inherit;padding:10px 16px;cursor:pointer}canvas{display:block;width:100%;border-radius:24px;box-shadow:0 18px 50px #00242366;touch-action:none;cursor:pointer}footer{font-size:clamp(12px,2vw,16px);color:#d8fff3}b{color:#c3ff89} @media(max-width:600px){button{font-size:13px;padding:10px}header{flex-wrap:wrap}main{width:96vw}}
+</style><main><header><h1>❄ Сніговий спринт</h1><button id=sound>♫ Звук увімкнено</button></header>
+<canvas width=1800 height=840 aria-label="Перестрибуй подарунки пробілом або дотиком"></canvas>
+<footer><span>Стрибок — <b>пробіл</b> або дотик</span><button id=pause>Ⅱ Пауза</button></footer></main>
+<script>
+const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),sound=document.querySelector('#sound'),pause=document.querySelector('#pause')
+let W=900,mode='ready',t=0,d=0,y=0,v=0,score=0,best=0,objects=[],audio,on=true,last=0
+try{best=+localStorage.sprintBest||0}catch{}
+function resize(){W=innerWidth<600&&innerHeight>innerWidth?510:900;canvas.width=W*2;c.scale(2,2)}
+resize();onresize=resize
+function tone(a,b,time=.17){
+ if(!on||!window.AudioContext)return
+ audio??=new AudioContext()
+ let o=audio.createOscillator(),g=audio.createGain(),n=audio.currentTime
+ o.frequency.value=a;o.frequency.exponentialRampToValueAtTime(b,n+time)
+ g.gain.value=.085;g.gain.exponentialRampToValueAtTime(.001,n+time)
+ o.connect(g).connect(audio.destination);o.start();o.stop(n+time)
+}
+sound.onclick=()=>{on=!on;sound.textContent=on?'♫ Звук увімкнено':'♪ Без звуку';tone(520,780);sound.blur()}
+function toggle(){if(mode==='run')mode='pause';else if(mode==='pause')mode='run';pause.textContent=mode==='pause'?'▶ Далі':'Ⅱ Пауза';pause.blur()}
+pause.onclick=toggle
+document.onvisibilitychange=()=>{if(document.hidden&&mode==='run')toggle()}
+function jump(){
+ if(mode==='pause'){toggle();return}
+ if(mode!=='run'){mode='run';d=score=y=v=0;objects=[{x:W*.81,h:43}]}
+ if(!y&&!v){v=655;tone(330,900)}
+}
+canvas.onpointerdown=jump
+onkeydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}if(e.code==='KeyP'&&!e.repeat)toggle()}
+function update(dt){
+ let speed=Math.min(310+score*7,W===510?405:530)
+ d+=speed*dt;y+=v*dt-820*dt*dt;v-=1640*dt;if(y<=0)y=v=0
+ for(let p of objects){
+ p.x-=speed*dt
+ if(p.x<127&&p.x+40>87&&y<p.h-5){mode='end';tone(290,65,.38);return}
+ if(!p.done&&p.x+40<87){p.done=true;score++;tone(880,1320,.12);best=Math.max(score,best);try{localStorage.sprintBest=best}catch{}}
+ }
+ if(objects.at(-1).x<W+40-speed*1.25)objects.push({x:W+40,h:36+Math.random()*23})
+ if(objects[0].x<-60)objects.shift()
+}
+const white='#fff',ink='#063f43'
+function box(x,y,w,h,r,color){c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function dot(x,y,r,color,h=r){c.fillStyle=color;c.beginPath();c.ellipse(x,y,r,h,0,0,7);c.fill()}
+function tri(x,y,w,h,color){c.fillStyle=color;c.beginPath();c.moveTo(x,y);c.lineTo(x-w,y+h);c.lineTo(x+w,y+h);c.fill()}
+function label(s,x,y,size,color){c.font='900 '+size+'px system-ui';c.textAlign='center';c.fillStyle=color;c.fillText(s,x,y)}
+function hero(){
+ let step=y?0:Math.sin(d/14)
+ dot(106,351,34,'#509fbe55',6)
+ c.save();c.translate(105,350-y);c.rotate(y?-.12:0)
+ for(let i of [-1,1])dot(14*i+step*i*7,-7-Math.max(0,i*step)*8,12,'#164674',8)
+ dot(0,-30,25,'#1981bf',24);dot(6,-28,15,'#bdfaff')
+ box(-54,-46+step*3,48,12,6,'#ef425b')
+ dot(0,-58,34,'#103e67',31);dot(0,-58,31,'#3bbaf1',28)
+ dot(6,-54,24,'#defcff',19)
+ for(let i of [-7,20]){dot(i,-57,5,ink,7);dot(i+1,-60,2,white)}
+ dot(7,-51,5,'#13375c',3);dot(-16,-49,5,'#ff9fa3',3)
+ box(-28,-39,55,10,5,'#ff5263')
+ dot(-5,-78,29,'#098957',21);box(-36,-82,65,12,6,'#94ed75');dot(-12,-101,10,white)
+ c.restore()
+}
+const flakes=Array.from({length:125},()=>[Math.random()*950,Math.random()*450,1+Math.random()*2.4])
+function draw(){
+ let sky=c.createLinearGradient(0,0,0,340);sky.addColorStop(0,'#42c5bf');sky.addColorStop(.72,'#d3ffe6');sky.addColorStop(1,white);c.fillStyle=sky;c.fillRect(0,0,W,420)
+ dot(W*.76,110,55,'#fffbd344');dot(W*.76,110,39,'#fff7bd')
+ for(let i=-1;i<6;i++){let x=i*245-d*.08%245,h=120+45*Math.cos(i*7);tri(x,h,200,205,'#7dc5bf');tri(x,h,65,67,'#ecffff')}
+ for(let layer of [0,1]){
+ let gap=layer?139:65
+ for(let i=-1;i<W/gap+2;i++){
+ let x=i*gap-d*(layer?.43:.18)%gap,H=(layer?145:114)+35*Math.sin(i*34)
+ for(let j=0;j<3;j++){let a=337-H+j*.21*H,w=H*(.16+j*.057)
+ tri(x,a,w,H*.43,layer?['#128966','#08775a','#06624f'][j]:'#48ab8d')
+ tri(x,a,w*.71,H*.30,'#e5fff9')}
+ }}
+ dot(W/2,357,W,'#d8f8fa',51);box(0,344,W,80,0,'#a4e5e4');box(0,341,W,21,8,white)
+ for(let i=0;i<30;i++)box(i*48-d%48,373+i%3*11,21,4,2,'#e1ffff')
+ for(let [x,a,r] of flakes)dot((x+30*Math.sin(t+r)+950)%950,(a+t*r*19)%450,r,'#ffffffcf')
+ for(let p of mode==='ready'?[{x:W*.81,h:43}]:objects){
+ let x=p.x,a=350-p.h;dot(x+20,351,27,'#5296b955',5)
+ box(x,a,42,p.h,5,'#d83555');box(x-3,a,48,12,4,'#ff5966');box(x+16,a,10,p.h,1,'#ffdb54')
+ for(let i of [-1,1])dot(x+21+i*7,a-4,8,'#ffcf39',5)
+ }
+ hero()
+ box(14,14,120,40,20,ink);label('Бали  '+score,74,41,18,white)
+ box(W-159,14,145,40,20,ink);label('Рекорд  '+best,W-87,41,18,'#c3ff89')
+ if(mode!=='run'){
+ box(W/2-185,98,370,112,25,'#033f40ef')
+ label(mode==='ready'?'Перестрибуй подарунки!':mode==='end'?'Твої бали — '+score:'Пауза',W/2,139,24,white)
+ box(W/2-126,155,252,40,20,'#bcff86')
+ label(mode==='ready'?'▶  Почати гру':mode==='end'?'↻  Ще раз':'▶  Продовжити',W/2,182,19,ink)
+ }
+}
+function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(mode!=='pause')t+=dt
+ while(dt>0&&mode==='run'){let h=Math.min(dt,.008);update(h);dt-=h}
+ draw();requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+</script></html>
